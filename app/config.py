@@ -146,6 +146,7 @@ class Settings(BaseSettings):
     debug: bool = False
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     database_url: SecretStr
+    collection_control_token: SecretStr = SecretStr("")
     collector_user_agent: str = ""
     collector_connect_timeout_seconds: float = 10
     collector_response_timeout_seconds: float = 30

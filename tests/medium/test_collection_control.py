@@ -38,13 +38,16 @@ async def test_manual_pause_survives_restart_and_resume_needs_no_probe(
     settings = Settings.model_validate(
         {
             "environment": environment,
+            "collection_control_token": "test-only-token",
             "debug": False,
             "database_url": "mysql+pymysql://db/collector",
         }
     )
     application = create_app(settings, sessions=control_sessions)
     async with AsyncClient(
-        transport=ASGITransport(app=application), base_url="http://test"
+        transport=ASGITransport(app=application),
+        base_url="http://test",
+        headers={"Authorization": "Bearer test-only-token"},
     ) as client:
         response = await client.post(
             "/collection-controls/source_a/official/pause",
@@ -57,7 +60,9 @@ async def test_manual_pause_survives_restart_and_resume_needs_no_probe(
 
     restarted = create_app(settings, sessions=control_sessions)
     async with AsyncClient(
-        transport=ASGITransport(app=restarted), base_url="http://test"
+        transport=ASGITransport(app=restarted),
+        base_url="http://test",
+        headers={"Authorization": "Bearer test-only-token"},
     ) as client:
         states = (await client.get("/collection-controls")).json()["controls"]
         by_target = {(state["source"], state["site"]): state for state in states}

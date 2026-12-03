@@ -1,8 +1,9 @@
 """FastAPI application entry point."""
 
+from secrets import compare_digest
 from typing import TYPE_CHECKING
 
-from fastapi import FastAPI, Request, status
+from fastapi import Depends, FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -36,11 +37,27 @@ def create_app(
     )
     application.include_router(health_router)
     database_sessions = sessions or create_session_factory(settings)
+
+    async def require_control_token(request: Request) -> None:
+        expected = settings.collection_control_token.get_secret_value()
+        scheme, _, token = request.headers.get("authorization", "").partition(" ")
+        if (
+            not expected
+            or scheme.lower() != "bearer"
+            or not compare_digest(token.encode(), expected.encode())
+        ):
+            raise StarletteHTTPException(
+                status.HTTP_401_UNAUTHORIZED,
+                "Authentication required.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
     application.include_router(
         create_control_router(
             SqlAlchemyControlRepository(database_sessions),
             settings.collector_recovery_config_path.get_secret_value(),
-        )
+        ),
+        dependencies=[Depends(require_control_token)] if not publish_api_docs else [],
     )
 
     @application.exception_handler(RecoveryConfigError)

@@ -1,11 +1,11 @@
 # Maintenance controls
 
 The internal maintenance API is available in development and production after
-deployment and `uv run alembic upgrade head`. Like the existing internal API, it
-has no application-level authentication. Keep it reachable only by the GUI server
-through loopback or a private network. The public GUI server must authenticate
-its owner before forwarding management requests. Do not publish the internal API
-directly. The GUI application is a separate project.
+deployment and `uv run alembic upgrade head`. In production, set
+`COLLECTION_CONTROL_TOKEN` to a randomly generated secret and send it as an
+`Authorization: Bearer` header over HTTPS. An unset token denies all production
+control requests. Store the token on the GUI server, which must authenticate
+its owner before forwarding requests. The GUI application is a separate project.
 
 ## API
 

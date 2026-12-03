@@ -45,6 +45,7 @@ async def test_production_app_does_not_publish_api_docs() -> None:
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
 
+
 @pytest.mark.anyio
 @pytest.mark.small
 async def test_production_controls_require_credentials() -> None:

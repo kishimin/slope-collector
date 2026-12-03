@@ -35,4 +35,7 @@ jobs:
           trap 'rm -f .env' EXIT
           printf '%s\n' "$COLLECTOR_ENV" > .env
           unset COLLECTOR_ENV
-          uv run --no-sync python -m app.collector collect-daily
+          result=0
+          uv run --no-sync python -m app.collector collect-daily || result=1
+          uv run --no-sync python -m app.collector collect-daily --source source_c || result=1
+          exit "$result"

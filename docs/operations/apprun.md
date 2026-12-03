@@ -20,7 +20,8 @@
    that authenticated requests return the stored controls.
 5. Configure the production GitHub environment and its `COLLECTOR_ENV` secret
    from the private collector configuration, including the TLS database URL
-   and source settings. Once the workflow is on main, set the repository
+   and settings for `source_a`, `source_b`, and `source_c`. The workflow runs
+   the default sources first and then `source_c`. Once it is on main, set the repository
    variable `COLLECTION_ENABLED=true` and run **Daily collection** manually.
    Confirm it exits successfully and records reach the expected database.
    The schedule targets 03:00 JST. Use this workflow as the sole daily trigger

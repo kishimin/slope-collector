@@ -44,3 +44,20 @@ async def test_production_app_does_not_publish_api_docs() -> None:
         response = await client.get("/docs")
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
+
+@pytest.mark.anyio
+@pytest.mark.small
+async def test_production_controls_require_credentials() -> None:
+    """Reject anonymous access before opening a database connection."""
+    settings = Settings(
+        environment="production",
+        debug=False,
+        database_url=SecretStr("mysql+pymysql://db/collector"),
+    )
+    async with AsyncClient(
+        transport=ASGITransport(app=create_app(settings)),
+        base_url="http://test",
+    ) as client:
+        response = await client.get("/collection-controls")
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED

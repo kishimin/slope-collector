@@ -1,0 +1,38 @@
+name: Daily collection
+
+on:
+  schedule:
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-daily-collection
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main' && vars.COLLECTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884
+      - run: uv sync --locked --no-dev
+      - name: Run incremental collection
+        env:
+          COLLECTOR_ENV: ${{ secrets.COLLECTOR_ENV }}
+          ENVIRONMENT: production
+          DEBUG: "false"
+        run: |
+          test -n "$COLLECTOR_ENV"
+          umask 077
+          trap 'rm -f .env' EXIT
+          printf '%s\n' "$COLLECTOR_ENV" > .env
+          unset COLLECTOR_ENV
+          uv run --no-sync python -m app.collector collect-daily

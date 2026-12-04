@@ -1,0 +1,63 @@
+name: Source C backfill
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-daily-collection
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+      - run: uv sync --locked --no-dev
+      - name: Backfill active source C members
+        env:
+          COLLECTOR_ENV: ${{ secrets.COLLECTOR_ENV }}
+          ENVIRONMENT: production
+          DEBUG: "false"
+        run: |
+          test -n "$COLLECTOR_ENV"
+          umask 077
+          trap 'rm -f .env' EXIT
+          printf '%s\n' "$COLLECTOR_ENV" > .env
+          unset COLLECTOR_ENV
+          keys=$(uv run --no-sync python - <<'PY'
+          from sqlalchemy import select
+
+          from app.config import load_settings, load_source_config
+          from app.db.session import create_session_factory
+          from app.models.collection import Entity, Source
+
+          settings = load_settings()
+          source = load_source_config(settings, "source_c")
+          with create_session_factory(settings)() as session:
+              keys = session.scalars(
+                  select(Entity.external_key)
+                  .join(Source)
+                  .where(Source.name == source.name, Entity.is_active.is_(True))
+                  .order_by(Entity.id)
+              ).all()
+          for key in keys:
+              if key.isascii() and key.isdecimal():
+                  print(key)
+          PY
+          )
+          test -n "$keys"
+          result=0
+          while IFS= read -r key; do
+            printf 'Backfilling source C member %s\n' "$key"
+            uv run --no-sync python -m app.collector collect-backfill --source source_c --source-entity-key "$key" || result=1
+          done <<< "$keys"
+          exit "$result"

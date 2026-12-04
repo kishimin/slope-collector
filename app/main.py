@@ -27,13 +27,11 @@ def create_app(
     sessions: sessionmaker[Session] | None = None,
 ) -> FastAPI:
     """Create an application with environment-specific public surfaces."""
-    publish_api_docs = settings.environment != "production"
+    is_production = settings.environment == "production"
     application = FastAPI(
         title="slope-collector",
         debug=settings.debug,
-        docs_url="/docs" if publish_api_docs else None,
-        redoc_url="/redoc" if publish_api_docs else None,
-        openapi_url="/openapi.json" if publish_api_docs else None,
+        redoc_url=None if is_production else "/redoc",
     )
     application.include_router(health_router)
     database_sessions = sessions or create_session_factory(settings)
@@ -57,7 +55,7 @@ def create_app(
             SqlAlchemyControlRepository(database_sessions),
             settings.collector_recovery_config_path.get_secret_value(),
         ),
-        dependencies=[Depends(require_control_token)] if not publish_api_docs else [],
+        dependencies=[Depends(require_control_token)] if is_production else [],
     )
 
     @application.exception_handler(RecoveryConfigError)

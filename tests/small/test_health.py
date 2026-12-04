@@ -30,8 +30,8 @@ async def test_health_returns_service_status() -> None:
 
 @pytest.mark.anyio
 @pytest.mark.small
-async def test_production_app_does_not_publish_api_docs() -> None:
-    """Production does not expose internal API discovery endpoints."""
+async def test_production_swagger_is_public() -> None:
+    """Anonymous visitors can load Swagger UI and its API schema."""
     settings = Settings(
         environment="production",
         debug=False,
@@ -41,9 +41,14 @@ async def test_production_app_does_not_publish_api_docs() -> None:
     transport = ASGITransport(app=production_app)
 
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.get("/docs")
+        docs = await client.get("/docs")
+        schema = await client.get("/openapi.json")
 
-    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert docs.status_code == status.HTTP_200_OK
+    assert "Swagger UI" in docs.text
+    assert "/openapi.json" in docs.text
+    assert schema.status_code == status.HTTP_200_OK
+    assert "/health" in schema.json()["paths"]
 
 
 @pytest.mark.anyio

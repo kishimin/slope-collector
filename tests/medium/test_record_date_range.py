@@ -18,7 +18,6 @@ from app.models.collection import Base, Entity, Record, Source
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from typing import Literal
 
 pytestmark = [pytest.mark.anyio, pytest.mark.medium]
 
@@ -264,13 +263,10 @@ async def test_existing_record_list_still_paginates(application: FastAPI) -> Non
     assert detail.json()["body"] == "<p>Body 105</p>"
 
 
-@pytest.mark.parametrize("environment", ["production", "test"])
-async def test_entity_record_dates_are_development_only(
-    environment: Literal["production", "test"],
-) -> None:
-    """Optional dates do not expand the read API's environment boundary."""
+async def test_entity_record_dates_are_unavailable_in_test_environment() -> None:
+    """Optional dates do not enable the read API in the test environment."""
     settings = Settings(
-        environment=environment,
+        environment="test",
         debug=False,
         database_url=SecretStr("mysql+pymysql://db/collector"),
     )

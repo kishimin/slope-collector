@@ -22,8 +22,11 @@ def anyio_backend() -> str:
 
 @pytest.mark.anyio
 @pytest.mark.small
-async def test_development_app_lists_stored_records() -> None:
-    """A local user can confirm that a collected record was persisted."""
+@pytest.mark.parametrize("environment", ["development", "production"])
+async def test_app_lists_stored_records_without_authentication(
+    environment: str,
+) -> None:
+    """Anonymous readers can retrieve a stored record in development or production."""
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     sessions = sessionmaker(engine)
@@ -45,17 +48,22 @@ async def test_development_app_lists_stored_records() -> None:
             )
         )
 
-    settings = Settings(
-        environment="development",
-        database_url=SecretStr("mysql+pymysql://db/collector"),
+    settings = Settings.model_validate(
+        {
+            "environment": environment,
+            "debug": False,
+            "database_url": "mysql+pymysql://db/collector",
+        }
     )
     application = create_app(settings, sessions=sessions)
     transport = ASGITransport(app=application)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         response = await client.get("/records")
         entity_records = await client.get("/entities/1/records")
+        schema = await client.get("/openapi.json")
 
     assert response.status_code == status.HTTP_200_OK
+    assert "/records" in schema.json()["paths"]
     assert response.json() == {
         "records": [
             {
@@ -156,10 +164,10 @@ async def test_development_app_lists_all_entity_fields() -> None:
 
 @pytest.mark.anyio
 @pytest.mark.small
-async def test_production_app_does_not_publish_stored_records() -> None:
-    """A production application never exposes locally collected records."""
+async def test_test_environment_does_not_publish_stored_records() -> None:
+    """The test environment does not expose stored records by default."""
     settings = Settings(
-        environment="production",
+        environment="test",
         debug=False,
         database_url=SecretStr("mysql+pymysql://db/collector"),
     )

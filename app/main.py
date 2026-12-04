@@ -126,7 +126,7 @@ def create_app(
             headers=exc.headers,
         )
 
-    if settings.environment == "development":
+    if settings.environment in {"development", "production"}:
         application.include_router(create_records_router(database_sessions))
     return application
 

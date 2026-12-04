@@ -2,8 +2,8 @@
 
 Read API specification for slope-collector. Internal collection management
 endpoints are documented in [Maintenance controls](../operations/maintenance-controls.md)
-and are available in development and production. Record browsing remains
-development-only.
+and require a Bearer token in production. The read endpoints below are available
+without authentication in development and production.
 
 ## Endpoints
 

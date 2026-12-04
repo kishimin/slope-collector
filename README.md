@@ -38,7 +38,7 @@ slope-collector provides these concepts:
 - **Backfill**: A manual collection mode that follows historical pages.
 - **Daily collection**: An incremental mode that stops at an existing persistence checkpoint.
 
-The repository separates collection from the read-only development API. FastAPI exposes locally stored records and internal maintenance controls, while the collector uses HTTP bounds, pacing, retries, and persistence checkpoints. Source URLs, selectors, credentials, and collected data stay outside committed files; the committed environment examples contain placeholders only.
+The repository separates collection from the read-only API. FastAPI exposes stored records and internal maintenance controls, while the collector uses HTTP bounds, pacing, retries, and persistence checkpoints. Source URLs, selectors, credentials, and collected data stay outside committed files; the committed environment examples contain placeholders only.
 
 The development API is bound to localhost by the Compose configuration. Production deployment details are represented by systemd unit files, but runtime timer execution and journald inspection require a Linux deployment environment.
 
@@ -90,7 +90,7 @@ See `pyproject.toml`, `uv.lock`, and the `*.env.example` files for dependency an
 
 | Directory | Description |
 | --------- | ----------- |
-| `app/api` | FastAPI health, internal maintenance, and development record endpoints. |
+| `app/api` | FastAPI health, internal maintenance, and read-only record endpoints. |
 | `app/scraping` | HTTP bounds, source adapters, parsing, and preview support. |
 | `app/services` | Collection workflows, retry handling, and notifications. |
 | `app/repositories` | Persistence checkpoint implementation. |
@@ -301,10 +301,8 @@ successfully saved checkpoints.
 
 ## API Endpoints
 
-Development record routes are enabled only when `ENVIRONMENT=development`.
-Health and internal maintenance routes are available in development and production.
-Production does not publish the development record browser. Keep the API behind
-the GUI server's internal connection; authentication belongs to that server.
+Record routes and Swagger UI (`/docs`) are available without authentication in
+development and production. Production collection controls require a Bearer token.
 
 | Method | Path | Description |
 | ------ | ---- | ----------- |

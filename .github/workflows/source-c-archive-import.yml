@@ -1,0 +1,59 @@
+name: Source C archive import
+
+on:
+  workflow_dispatch:
+    inputs:
+      index_url:
+        description: HTTPS URL of the pinned archive member index
+        required: true
+        type: string
+      archive_base:
+        description: HTTPS root for archive month files
+        required: true
+        type: string
+      archive_view_base:
+        description: Public archive viewer URL prefix
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-daily-collection
+  cancel-in-progress: false
+
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 350
+    env:
+      ARCHIVE_CACHE: ${{ runner.temp }}/source-c-archive
+      ARCHIVE_BASE: ${{ inputs.archive_base }}
+      ARCHIVE_INDEX_URL: ${{ inputs.index_url }}
+      ARCHIVE_VIEW_BASE: ${{ inputs.archive_view_base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+      - run: uv sync --locked --no-dev
+      - name: Download and validate archive
+        run: |
+          uv run --no-sync python deploy/fetch_source_c_archive.py
+      - name: Import missing records into production
+        env:
+          COLLECTOR_ENV: ${{ secrets.COLLECTOR_ENV }}
+          ENVIRONMENT: production
+          DEBUG: "false"
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          test -n "$COLLECTOR_ENV"
+          umask 077
+          trap 'rm -f .env' EXIT
+          printf '%s\n' "$COLLECTOR_ENV" > .env
+          unset COLLECTOR_ENV
+          uv run --no-sync python deploy/import_source_c_archive.py
+          uv run --no-sync python deploy/import_source_c_archive.py --apply

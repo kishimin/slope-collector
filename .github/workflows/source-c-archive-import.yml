@@ -30,7 +30,7 @@ jobs:
     environment: production
     timeout-minutes: 350
     env:
-      ARCHIVE_CACHE: ${{ runner.temp }}/source-c-archive
+      ARCHIVE_CACHE: ${{ github.workspace }}/.archive-cache
       ARCHIVE_BASE: ${{ inputs.archive_base }}
       ARCHIVE_INDEX_URL: ${{ inputs.index_url }}
       ARCHIVE_VIEW_BASE: ${{ inputs.archive_view_base }}

@@ -49,11 +49,11 @@ function fixture({ readBudget = false } = {}) {
       return Promise.all(statements.map((statement) => statement.all()));
     },
   };
-  return (path, { token = 'local-test', method = 'GET', configured = true } = {}) =>
+  return (path, { token = 'local-test', method = 'GET', configured = true, publicRead = false } = {}) =>
     worker.fetch(new Request(`https://example.test${path}`, {
       method,
       headers: { Authorization: `Bearer ${token}` },
-    }), { DB, PREVIEW_TOKEN: configured ? 'local-test' : undefined });
+    }), { DB, PREVIEW_TOKEN: configured ? 'local-test' : undefined, PUBLIC_READ_API: publicRead ? 'true' : undefined });
 }
 
 test('requires a preview token before reading D1', async () => {
@@ -125,4 +125,17 @@ test('stored totals follow article insertion, deletion and member moves atomical
   assert.deepEqual(totals(), [2, 0, 2]);
   db.exec('BEGIN; DELETE FROM records; ROLLBACK;');
   assert.deepEqual(totals(), [2, 0, 2]);
+});
+
+
+test('production consumers read existing endpoints without a token', async () => {
+  const fetch = fixture();
+  const publicRequest = { configured: false, publicRead: true };
+  for (const route of ['/health', '/sources', '/entities', '/entities/all', '/records?limit=1', '/records/2']) {
+    assert.equal((await fetch(route, publicRequest)).status, 200, route);
+  }
+  for (const route of ['/entities/1/profile', '/sources/1/history']) {
+    assert.equal((await fetch(route, publicRequest)).status, 401, route);
+  }
+  assert.equal((await fetch('/records', { ...publicRequest, method: 'POST' })).status, 405);
 });

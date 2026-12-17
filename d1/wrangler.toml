@@ -1,0 +1,11 @@
+name = "slope-collector-d1-preview"
+main = "worker.mjs"
+compatibility_date = "2026-12-17"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "slope-collector-d1-preview"
+database_id = "1abd5d4a-01d2-47c4-beff-9cf79bee935c"

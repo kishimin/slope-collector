@@ -68,7 +68,9 @@ current checkpoints before switching clients.
 The repository variable `D1_COLLECTION_ENABLED=true` selects the D1 schedule
 and disables the MariaDB daily schedule. Both workflows use the same GitHub
 concurrency group. Keep the variable unset until D1 credentials and pause states
-are configured. The D1 workflow covers incremental daily collection. Existing
+are configured. Run Daily D1 collection manually on main before enabling its
+schedule. A manual run uses the same concurrency group as MariaDB collection.
+The D1 workflow covers incremental daily collection. Existing
 manual archive backfills and automatic maintenance recovery still require their
 current backend.
 

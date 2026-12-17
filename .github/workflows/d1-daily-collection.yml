@@ -14,7 +14,9 @@ concurrency:
 
 jobs:
   collect:
-    if: github.ref == 'refs/heads/main' && vars.D1_COLLECTION_ENABLED == 'true'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || vars.D1_COLLECTION_ENABLED == 'true')
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 60

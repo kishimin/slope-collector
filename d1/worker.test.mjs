@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import worker from './worker.mjs';
+
+const migration = readFileSync(new URL('./migrations/0001_record_totals.sql', import.meta.url), 'utf8');
 
 function fixture({ readBudget = false } = {}) {
   const sql = new DatabaseSync(':memory:');
@@ -26,6 +29,7 @@ function fixture({ readBudget = false } = {}) {
       (3, 1, 'Third', 'Three', 'https://example.test/3', '2025-01-02 15:00:00.000000');
     INSERT INTO assets VALUES (1, 2, 'https://example.test/image', 0);
   `);
+  sql.exec(migration);
   const DB = {
     prepare(statement) {
       if (readBudget && /count\(\*\)\s+AS total FROM records/i.test(statement)) {
@@ -107,4 +111,18 @@ test('unfiltered and entity totals avoid scanning articles', async () => {
     assert.equal(response.status, 200);
     assert.equal((await response.json()).pagination.total, total);
   }
+});
+
+test('stored totals follow article insertion, deletion and member moves atomically', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE records(id INTEGER PRIMARY KEY, entity_id INTEGER NOT NULL)');
+  db.exec('INSERT INTO records VALUES (1, 1), (2, 1)');
+  db.exec(migration);
+  db.exec('INSERT INTO records VALUES (3, 2)');
+  db.exec('UPDATE records SET entity_id = 2 WHERE id = 2');
+  db.exec('DELETE FROM records WHERE id = 1');
+  const totals = () => db.prepare('SELECT total FROM record_totals ORDER BY entity_id').all().map((row) => row.total);
+  assert.deepEqual(totals(), [2, 0, 2]);
+  db.exec('BEGIN; DELETE FROM records; ROLLBACK;');
+  assert.deepEqual(totals(), [2, 0, 2]);
 });

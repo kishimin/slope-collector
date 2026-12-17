@@ -109,21 +109,26 @@ async function listRecords(db, search) {
   const offset = integer(search.get('offset') ?? '0', 'offset', 0);
   const conditions = [];
   const parameters = [];
-  const entityId = search.get('entity_id');
+  const entityParam = search.get('entity_id');
+  const entityId = entityParam === null ? null : integer(entityParam, 'entity_id');
   if (entityId !== null) {
     conditions.push('entity_id = ?');
-    parameters.push(integer(entityId, 'entity_id'));
+    parameters.push(entityId);
   }
   dateFilters(search, false, conditions, parameters);
   const where = conditions.length === 0 ? '' : `WHERE ${conditions.join(' AND ')}`;
+  const filteredByDate = search.has('from') || search.has('to');
+  const totalStatement = filteredByDate
+    ? statement(db, `SELECT count(*) AS total FROM records ${where}`, parameters)
+    : statement(db, 'SELECT total FROM record_totals WHERE entity_id = ?', [entityId ?? 0]);
   const [list, count] = await db.batch([
     statement(db, `SELECT ${recordFields} FROM records ${where} ${recordOrder} LIMIT ? OFFSET ?`,
       [...parameters, limit, offset]),
-    statement(db, `SELECT count(*) AS total FROM records ${where}`, parameters),
+    totalStatement,
   ]);
   return json({
     records: list.results.map(record),
-    pagination: { limit, offset, total: count.results[0].total },
+    pagination: { limit, offset, total: count.results[0]?.total ?? 0 },
   });
 }
 

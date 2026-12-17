@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import worker from './worker.mjs';
 
-function fixture() {
+function fixture({ readBudget = false } = {}) {
   const sql = new DatabaseSync(':memory:');
   sql.exec(`
     CREATE TABLE sources(id INTEGER, name TEXT);
@@ -28,6 +28,9 @@ function fixture() {
   `);
   const DB = {
     prepare(statement) {
+      if (readBudget && /count\(\*\)\s+AS total FROM records/i.test(statement)) {
+        throw new Error('Record list scanned the records table for its total');
+      }
       const query = sql.prepare(statement);
       return {
         bind(...params) {
@@ -95,4 +98,13 @@ test('rejects invalid inputs and reversed date ranges', async () => {
   }
   assert.equal((await fetch('/records?from=2025-02-01&to=2025-01-01')).status, 400);
   assert.equal((await fetch('/entities/1/records?from=0001-01-01')).status, 400);
+});
+
+test('unfiltered and entity totals avoid scanning articles', async () => {
+  const fetch = fixture({ readBudget: true });
+  for (const [query, total] of [['', 3], ['?entity_id=1', 3], ['?entity_id=99', 0]]) {
+    const response = await fetch(`/records${query}`);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).pagination.total, total);
+  }
 });

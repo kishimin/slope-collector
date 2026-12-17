@@ -46,3 +46,28 @@ npx --yes wrangler@4.175.0 d1 execute <new-preview-db> --remote --file <private-
 The preview provides exact totals as the existing API does. Queries for
 `/records` can scan the matching index range to compute totals. Check D1
 rows read before moving regular application traffic to this endpoint.
+
+## Daily D1 collection
+
+The new Daily D1 collection workflow uses the production environment's private
+`COLLECTOR_ENV` for scraper configuration. It calls the Cloudflare D1 API
+directly using the production environment secret `D1_API_TOKEN` and variables
+`D1_ACCOUNT_ID` and `D1_DATABASE_ID`. Use a dedicated D1 Write token and keep
+it in GitHub's production environment.
+
+Before enabling collection, apply the D1 migrations and copy the current
+maintenance pause state into `collection_controls` for all three official
+sources. The runner requires those rows to exist and refuses to collect from a
+snapshot with unresolved legacy member IDs. Validate the collector with the
+current checkpoints before switching clients.
+
+The repository variable `D1_COLLECTION_ENABLED=true` selects the D1 schedule
+and disables the MariaDB daily schedule. Both workflows use the same GitHub
+concurrency group. Keep the variable unset until D1 credentials and pause states
+are configured. The D1 workflow covers incremental daily collection. Existing
+manual archive backfills and automatic maintenance recovery still require their
+current backend.
+
+Date-free `/records` requests read a stored total. SQLite triggers maintain the
+overall and per-member totals in the same transaction as article changes.
+Date-filtered requests continue to count matching rows so totals stay exact.

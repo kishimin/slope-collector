@@ -81,11 +81,15 @@ class RecoveryChecker(Protocol):
         """Validate one list and article or raise a sanitized check error."""
 
 
-class ControlRepository(Protocol):
-    """Durable maintenance controls and compare-and-set recovery results."""
+class ControlReader(Protocol):
+    """Read the latest maintenance state before accessing a source."""
 
     def get(self, target: Target) -> ControlState:
         """Read the latest state from shared storage."""
+
+
+class ControlRepository(ControlReader, Protocol):
+    """Durable maintenance controls and compare-and-set recovery results."""
 
     def pause(
         self,

@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     import httpx
 
     from app.config import Settings, SourceKey
-    from app.models.control import ControlRepository
+    from app.models.control import ControlReader
     from app.scraping.domain import CollectedRecord, ListPage
 
 MAX_ATTEMPTS = 3
@@ -92,7 +92,7 @@ def collect_all(  # noqa: C901, PLR0912, PLR0913, PLR0915 - explicit workflow bo
     transport: httpx.BaseTransport | None = None,
     sleep: Callable[[float], None] | None = None,
     random_value: Callable[[], float] = random.random,
-    controls: ControlRepository | None = None,
+    controls: ControlReader | None = None,
 ) -> CollectionResult:
     """Collect all configured source pages, using persistence as the checkpoint."""
     saved_records = 0

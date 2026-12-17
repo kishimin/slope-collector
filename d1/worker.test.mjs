@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import worker from './worker.mjs';
+
+function fixture() {
+  const sql = new DatabaseSync(':memory:');
+  sql.exec(`
+    CREATE TABLE sources(id INTEGER, name TEXT);
+    CREATE TABLE group_history(source_id INTEGER, formed_year INTEGER, current_name_since INTEGER);
+    CREATE TABLE entities(id INTEGER, source_id INTEGER, name TEXT, is_active INTEGER,
+      external_key TEXT, created_at TEXT, updated_at TEXT);
+    CREATE TABLE member_profiles(entity_id INTEGER, roman_name TEXT, date_of_birth TEXT,
+      birthplace TEXT, blood_type TEXT, height TEXT, joining_period TEXT, graduate_date TEXT,
+      abbreviation TEXT);
+    CREATE TABLE records(id INTEGER, entity_id INTEGER, title TEXT, body TEXT, source_url TEXT,
+      published_at TEXT);
+    CREATE TABLE assets(id INTEGER, record_id INTEGER, source_url TEXT, position INTEGER);
+    INSERT INTO sources VALUES (1, 'Group');
+    INSERT INTO group_history VALUES (1, 2015, 2019);
+    INSERT INTO entities VALUES (1, 1, 'Member', 1, 'key', '2025-01-01 00:00:00', '2025-01-01 00:00:00');
+    INSERT INTO member_profiles(entity_id, birthplace, joining_period) VALUES (1, 'Tokyo', '5');
+    INSERT INTO records VALUES
+      (1, 1, 'First', 'One', 'https://example.test/1', '2025-01-01 14:59:59.000000'),
+      (2, 1, 'Second', 'Two', 'https://example.test/2', '2025-01-01 15:00:00.000000'),
+      (3, 1, 'Third', 'Three', 'https://example.test/3', '2025-01-02 15:00:00.000000');
+    INSERT INTO assets VALUES (1, 2, 'https://example.test/image', 0);
+  `);
+  const DB = {
+    prepare(statement) {
+      const query = sql.prepare(statement);
+      return {
+        bind(...params) {
+          return {
+            async all() { return { results: query.all(...params) }; },
+            async first() { return query.get(...params) ?? null; },
+          };
+        },
+      };
+    },
+    async batch(statements) {
+      return Promise.all(statements.map((statement) => statement.all()));
+    },
+  };
+  return (path, { token = 'local-test', method = 'GET', configured = true } = {}) =>
+    worker.fetch(new Request(`https://example.test${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}` },
+    }), { DB, PREVIEW_TOKEN: configured ? 'local-test' : undefined });
+}
+
+test('requires a preview token before reading D1', async () => {
+  const fetch = fixture();
+  assert.equal((await fetch('/sources', { token: 'invalid' })).status, 401);
+  assert.equal((await fetch('/sources', { configured: false })).status, 401);
+  assert.equal((await fetch('/sources', { method: 'POST' })).status, 405);
+});
+
+test('preserves the public source and entity shapes and exposes metadata separately', async () => {
+  const fetch = fixture();
+  const json = async (path) => (await fetch(path)).json();
+  assert.deepEqual(await json('/health'), { status: 'ok' });
+  assert.deepEqual(await json('/sources'), { sources: [{ id: 1, name: 'Group' }] });
+  assert.equal((await json('/sources/1/history')).formed_year, 2015);
+  assert.equal((await json('/entities?source_id=1')).entities[0].is_active, true);
+  assert.equal((await json('/entities')).entities.length, 1);
+  assert.equal((await json('/entities/all')).entities[0].created_at, '2025-01-01T00:00:00Z');
+  assert.equal((await json('/entities/1')).name, 'Member');
+  assert.equal((await json('/entities/1/profile')).birthplace, 'Tokyo');
+  for (const route of ['/missing', '/sources/2/history', '/entities?source_id=2',
+    '/entities/2', '/entities/2/profile', '/entities/2/records', '/records/99']) {
+    assert.equal((await fetch(route)).status, 404, route);
+  }
+});
+
+test('supports filtered pagination and Tokyo dates on the per-entity endpoint', async () => {
+  const fetch = fixture();
+  const response = await fetch('/records?entity_id=1&from=2025-01-01&to=2025-01-01&limit=1&offset=1');
+  const payload = await response.json();
+  assert.deepEqual(payload.pagination, { limit: 1, offset: 1, total: 2 });
+  assert.equal(payload.records[0].id, 1);
+  const tokyo = await (await fetch('/entities/1/records?from=2025-01-02&to=2025-01-02')).json();
+  assert.deepEqual(tokyo.records, [{ id: 2, title: 'Second', body: 'Two' }]);
+  const record = await (await fetch('/records/2')).json();
+  assert.equal(record.body, 'Two');
+  assert.equal(record.assets[0].position, 0);
+  assert.equal((await (await fetch('/records')).json()).pagination.total, 3);
+});
+
+test('rejects invalid inputs and reversed date ranges', async () => {
+  const fetch = fixture();
+  for (const route of ['/records?limit=101', '/records?offset=-1', '/entities/0',
+    '/records?from=2025-02-29', '/records?to=bad', '/entities?source_id=1.4']) {
+    assert.equal((await fetch(route)).status, 422, route);
+  }
+  assert.equal((await fetch('/records?from=2025-02-01&to=2025-01-01')).status, 400);
+  assert.equal((await fetch('/entities/1/records?from=0001-01-01')).status, 400);
+});

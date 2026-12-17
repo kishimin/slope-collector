@@ -1,24 +1,14 @@
-name = "slope-collector-d1-preview"
+name = "slope-collector-api"
 main = "worker.mjs"
 compatibility_date = "2026-12-17"
 compatibility_flags = ["nodejs_compat"]
-workers_dev = false
-preview_urls = false
-
-[[d1_databases]]
-binding = "DB"
-database_name = "slope-collector-d1-preview"
-database_id = "1abd5d4a-01d2-47c4-beff-9cf79bee935c"
-
-[env.production]
-name = "slope-collector-api"
 workers_dev = true
 preview_urls = false
 
-[env.production.vars]
+[vars]
 PUBLIC_READ_API = "true"
 
-[[env.production.d1_databases]]
+[[d1_databases]]
 binding = "DB"
 database_name = "slope-collector-d1-preview"
 database_id = "1abd5d4a-01d2-47c4-beff-9cf79bee935c"

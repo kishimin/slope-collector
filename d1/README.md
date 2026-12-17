@@ -11,8 +11,7 @@ The authenticated environment also exposes these GET routes:
 
 The production URL is https://slope-collector-api.kishimin.workers.dev. The existing
 read endpoints accept unauthenticated GET requests. The extra metadata routes require
-`Authorization: Bearer <PREVIEW_TOKEN>`. The default environment has no public
-workers.dev URL.
+`Authorization: Bearer <PREVIEW_TOKEN>` when that secret is configured.
 
 After a successful D1 collection run, point the wordcloud Hono backend's
 `SLOPE_COLLECTOR_FAST_API_URL` and the Python image generation service's
@@ -25,11 +24,11 @@ From the repository root:
 ```sh
 node --check d1/worker.mjs
 node --test --experimental-test-coverage d1/worker.test.mjs
-npx --yes wrangler@4.175.0 deploy --config d1/wrangler.toml --env production --dry-run
+npx --yes wrangler@4.175.0 deploy --config d1/wrangler.toml --dry-run
 ```
 
-For a local Worker, use `wrangler dev --config d1/wrangler.toml` with a local
-`PREVIEW_TOKEN` and a D1 database seeded with development fixtures.
+For a local Worker, use `wrangler dev --config d1/wrangler.toml` with a D1
+database seeded with development fixtures. Bind the dev server to loopback.
 
 ## Refresh the snapshot
 

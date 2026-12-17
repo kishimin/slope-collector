@@ -1,17 +1,22 @@
-# D1 preview
+# Cloudflare D1 API
 
-The preview serves the existing read routes from Cloudflare D1. The Python
+The production Worker serves the existing read routes from Cloudflare D1. The Python
 collector remains the single scraper and continues to write to the production
-MariaDB. The preview database contains a point-in-time snapshot.
+MariaDB. Until the D1 collection workflow is active, the D1 database contains a point-in-time snapshot.
 
-The additional GET routes are:
+The authenticated environment also exposes these GET routes:
 
 - `/sources/{source_id}/history` for group formation and name history.
 - `/entities/{entity_id}/profile` for member profile data.
 
-All routes require `Authorization: Bearer <PREVIEW_TOKEN>`. Keep the token in
-an untracked local secret file or a Cloudflare Worker secret. The Worker rejects
-requests when the token is absent and sends private, non-cacheable responses.
+The production URL is https://slope-collector-api.kishimin.workers.dev. The existing
+read endpoints accept unauthenticated GET requests. The extra metadata routes require
+`Authorization: Bearer <PREVIEW_TOKEN>`. The default environment has no public
+workers.dev URL.
+
+After a successful D1 collection run, point the wordcloud Hono backend's
+`SLOPE_COLLECTOR_FAST_API_URL` and the Python image generation service's
+`SLOPE_COLLECTOR_URL` to the production URL.
 
 ## Validate changes
 
@@ -20,7 +25,7 @@ From the repository root:
 ```sh
 node --check d1/worker.mjs
 node --test --experimental-test-coverage d1/worker.test.mjs
-npx --yes wrangler@4.175.0 deploy --config d1/wrangler.toml --dry-run
+npx --yes wrangler@4.175.0 deploy --config d1/wrangler.toml --env production --dry-run
 ```
 
 For a local Worker, use `wrangler dev --config d1/wrangler.toml` with a local

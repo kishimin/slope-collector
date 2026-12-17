@@ -196,9 +196,15 @@ function authorized(request, token) {
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 
+function publicRead(pathname) {
+  return /^\/(?:health|sources|entities(?:\/all|\/\d+(?:\/records)?)?|records(?:\/\d+)?)$/.test(pathname);
+}
+
 export default {
   async fetch(request, env) {
-    if (!authorized(request, env.PREVIEW_TOKEN)) {
+    const url = new URL(request.url);
+    const allowsPublicReading = env.PUBLIC_READ_API === 'true' && publicRead(url.pathname);
+    if (!allowsPublicReading && !authorized(request, env.PREVIEW_TOKEN)) {
       return json({ code: 'UNAUTHORIZED', message: 'Authentication required.' }, 401,
         { 'WWW-Authenticate': 'Bearer' });
     }
@@ -206,7 +212,7 @@ export default {
       return json({ code: 'METHOD_NOT_ALLOWED', message: 'Method Not Allowed' }, 405, { Allow: 'GET' });
     }
     try {
-      return await route(env.DB, new URL(request.url));
+      return await route(env.DB, url);
     } catch (cause) {
       if (cause instanceof Response) return cause;
       return error(503, 'DATABASE_UNAVAILABLE', 'Database unavailable.');
